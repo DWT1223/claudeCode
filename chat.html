@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agent Chat</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary: #1a1a2e;
+    --bg-secondary: #16213e;
+    --bg-chat: #0f0f1a;
+    --bg-user-msg: #2a2a4a;
+    --bg-assistant-msg: #1e1e36;
+    --bg-thinking: #12122a;
+    --bg-input: #1e1e36;
+    --border-color: #2d2d5e;
+    --text-primary: #e0e0f0;
+    --text-secondary: #8888aa;
+    --text-thinking: #6666aa;
+    --accent: #6c5ce7;
+    --accent-light: #a29bfe;
+    --accent-glow: rgba(108, 92, 231, 0.3);
+    --success: #00cec9;
+    --danger: #ff6b6b;
+    --scrollbar-track: #0f0f1a;
+    --scrollbar-thumb: #2d2d5e;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ---- Scrollbar ---- */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* ---- Header ---- */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: bold; color: #fff;
+  }
+  .header-title { font-size: 18px; font-weight: 600; }
+  .header-subtitle { font-size: 12px; color: var(--text-secondary); }
+  .header-actions { display: flex; gap: 8px; }
+  .header-btn {
+    background: transparent; border: 1px solid var(--border-color);
+    color: var(--text-secondary); padding: 6px 14px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; transition: all 0.2s;
+  }
+  .header-btn:hover { border-color: var(--accent); color: var(--accent-light); }
+
+  /* ---- Chat Area ---- */
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .message-row {
+    display: flex;
+    gap: 16px;
+    max-width: 800px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 24px;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .message-avatar {
+    width: 32px; height: 32px; border-radius: 8px;
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600;
+  }
+  .avatar-user {
+    background: var(--accent);
+    color: #fff;
+  }
+  .avatar-assistant {
+    background: linear-gradient(135deg, var(--accent), #00cec9);
+    color: #fff;
+  }
+
+  .message-content { flex: 1; min-width: 0; }
+  .message-name {
+    font-size: 13px; font-weight: 600; margin-bottom: 6px;
+    color: var(--text-secondary);
+  }
+
+  .message-bubble {
+    padding: 14px 18px;
+    border-radius: 12px;
+    line-height: 1.7;
+    font-size: 14.5px;
+    word-break: break-word;
+  }
+  .bubble-user {
+    background: var(--bg-user-msg);
+    border: 1px solid var(--border-color);
+  }
+  .bubble-assistant {
+    background: var(--bg-assistant-msg);
+    border: 1px solid var(--border-color);
+  }
+
+  /* ---- Thinking Block ---- */
+  .thinking-block {
+    margin-bottom: 10px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    background: var(--bg-thinking);
+  }
+  .thinking-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+  }
+  .thinking-header:hover { background: rgba(108,92,231,0.08); }
+  .thinking-icon {
+    font-size: 14px; color: var(--text-thinking);
+    transition: transform 0.3s;
+  }
+  .thinking-icon.collapsed { transform: rotate(-90deg); }
+  .thinking-label {
+    font-size: 13px; color: var(--text-thinking);
+    font-weight: 500;
+  }
+  .thinking-duration {
+    font-size: 11px; color: var(--text-secondary);
+    margin-left: auto;
+  }
+  .thinking-body {
+    padding: 0 14px 12px 14px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    max-height: 300px;
+    overflow-y: auto;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+  }
+  .thinking-body.collapsed {
+    max-height: 0;
+    padding: 0 14px;
+    overflow: hidden;
+  }
+
+  /* thinking animation */
+  .thinking-spinner {
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .thinking-spinner .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1.4s infinite ease-in-out;
+  }
+  .thinking-spinner .dot:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-spinner .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse {
+    0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1.2); }
+  }
+
+  /* ---- Code blocks in messages ---- */
+  .message-bubble pre {
+    background: #0d0d1a;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 8px 0;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .message-bubble code {
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+  }
+  .message-bubble :not(pre) > code {
+    background: rgba(108,92,231,0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+
+  /* ---- Typing indicator ---- */
+  .typing-indicator {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 0;
+  }
+  .typing-indicator .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent-light);
+    animation: bounce 1.4s infinite ease-in-out;
+  }
+  .typing-indicator .dot:nth-child(2) { animation-delay: 0.16s; }
+  .typing-indicator .dot:nth-child(3) { animation-delay: 0.32s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-6px); }
+  }
+
+  /* ---- Welcome Screen ---- */
+  .welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 24px;
+  }
+  .welcome-icon {
+    width: 72px; height: 72px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; color: #fff; margin-bottom: 20px;
+    box-shadow: 0 8px 32px var(--accent-glow);
+  }
+  .welcome h2 { font-size: 24px; margin-bottom: 8px; font-weight: 600; }
+  .welcome p { color: var(--text-secondary); font-size: 14px; margin-bottom: 32px; }
+  .welcome-suggestions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    max-width: 560px;
+    width: 100%;
+  }
+  .suggestion-card {
+    background: var(--bg-assistant-msg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+  }
+  .suggestion-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 2px 12px var(--accent-glow);
+  }
+  .suggestion-card .card-icon { font-size: 20px; margin-bottom: 8px; }
+  .suggestion-card .card-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .suggestion-card .card-desc { font-size: 12px; color: var(--text-secondary); }
+
+  /* ---- Input Area ---- */
+  .input-area {
+    padding: 16px 24px 24px;
+    flex-shrink: 0;
+  }
+  .input-wrapper {
+    max-width: 800px;
+    margin: 0 auto;
+    position: relative;
+  }
+  .input-container {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 10px 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-container:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  .input-container textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-size: 14.5px;
+    line-height: 1.5;
+    resize: none;
+    max-height: 150px;
+    min-height: 24px;
+    font-family: inherit;
+  }
+  .input-container textarea::placeholder { color: var(--text-secondary); }
+  .send-btn {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border: none; border-radius: 10px;
+    color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .send-btn:hover { background: var(--accent-light); transform: scale(1.05); }
+  .send-btn:disabled {
+    background: var(--border-color);
+    cursor: not-allowed;
+    transform: none;
+  }
+  .send-btn svg { width: 18px; height: 18px; }
+  .input-hint {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    opacity: 0.6;
+  }
+
+  /* ---- Actions under message ---- */
+  .message-actions {
+    display: flex; gap: 4px; margin-top: 8px; opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .message-row:hover .message-actions { opacity: 1; }
+  .msg-action-btn {
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-secondary); padding: 4px 8px;
+    border-radius: 6px; cursor: pointer; font-size: 12px;
+    transition: all 0.15s;
+  }
+  .msg-action-btn:hover {
+    background: var(--bg-user-msg);
+    border-color: var(--border-color);
+    color: var(--text-primary);
+  }
+
+  /* ---- Stop Button ---- */
+  .stop-btn {
+    display: none;
+    align-items: center; justify-content: center; gap: 6px;
+    margin: 0 auto 8px;
+    padding: 8px 20px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .stop-btn:hover { border-color: var(--danger); color: var(--danger); }
+  .stop-btn.visible { display: flex; }
+  .stop-btn .stop-icon {
+    width: 12px; height: 12px;
+    background: currentColor;
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="header-logo">AI</div>
+    <div>
+      <div class="header-title">AI Agent</div>
+      <div class="header-subtitle">Claude-Powered Assistant</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="header-btn" onclick="clearChat()">New Chat</button>
+  </div>
+</div>
+
+<!-- Chat Area -->
+<div class="chat-area" id="chatArea">
+  <div class="welcome" id="welcomeScreen">
+    <div class="welcome-icon">AI</div>
+    <h2>How can I help you today?</h2>
+    <p>I'm an AI assistant with deep thinking capabilities. Ask me anything.</p>
+    <div class="welcome-suggestions">
+      <div class="suggestion-card" onclick="useSuggestion(this)">
+        <div class="card-icon">💡</div>
+        <div class="card-title">Explain a concept</div>
+        <div class="card-desc">Help me understand how async/await works in JavaScript</div>
+      </div>
+      <div class="suggestion-card" onclick="useSuggestion(this)">
+        <div class="card-icon">🧑‍💻</div>
+        <div class="card-title">Write code</div>
+        <div class="card-desc">Build a REST API with authentication using Node.js</div>
+      </div>
+      <div class="suggestion-card" onclick="useSuggestion(this)">
+        <div class="card-icon">🔍</div>
+        <div class="card-title">Debug an issue</div>
+        <div class="card-desc">My React component keeps re-rendering, how to fix it?</div>
+      </div>
+      <div class="suggestion-card" onclick="useSuggestion(this)">
+        <div class="card-icon">📐</div>
+        <div class="card-title">Design architecture</div>
+        <div class="card-desc">Design a microservices architecture for an e-commerce system</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Stop Button -->
+<button class="stop-btn" id="stopBtn" onclick="stopGeneration()">
+  <div class="stop-icon"></div>
+  Stop generating
+</button>
+
+<!-- Input Area -->
+<div class="input-area">
+  <div class="input-wrapper">
+    <div class="input-container">
+      <textarea id="chatInput" placeholder="Type your message..." rows="1"
+                onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+    <div class="input-hint">Press Enter to send, Shift+Enter for new line</div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// State
+// ============================================================
+let isGenerating = false;
+let abortController = null;
+let conversationHistory = []; // { role: "user"|"assistant", content: string }
+
+const chatArea = document.getElementById('chatArea');
+const welcomeScreen = document.getElementById('welcomeScreen');
+const chatInput = document.getElementById('chatInput');
+const sendBtn = document.getElementById('sendBtn');
+const stopBtn = document.getElementById('stopBtn');
+
+// ============================================================
+// Helpers
+// ============================================================
+function autoResize(textarea) {
+  textarea.style.height = 'auto';
+  textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px';
+}
+
+function handleKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function useSuggestion(card) {
+  const desc = card.querySelector('.card-desc').textContent;
+  chatInput.value = desc;
+  autoResize(chatInput);
+  sendMessage();
+}
+
+function clearChat() {
+  conversationHistory = [];
+  chatArea.innerHTML = '';
+  chatArea.appendChild(welcomeScreen);
+  welcomeScreen.style.display = 'flex';
+}
+
+function hideWelcome() {
+  welcomeScreen.style.display = 'none';
+}
+
+function scrollToBottom() {
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ============================================================
+// Markdown renderer
+// ============================================================
+function renderMarkdown(text) {
+  let html = escapeHtml(text);
+
+  // Code blocks
+  html = html.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    return `<pre><code class="lang-${lang}">${code.trim()}</code></pre>`;
+  });
+
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+  html = html.replace(/^### (.+)$/gm, '<h4 style="margin:12px 0 6px;font-size:14px;font-weight:600">$1</h4>');
+  html = html.replace(/^## (.+)$/gm, '<h3 style="margin:14px 0 8px;font-size:16px;font-weight:600">$1</h3>');
+  html = html.replace(/^# (.+)$/gm, '<h2 style="margin:16px 0 8px;font-size:18px;font-weight:600">$1</h2>');
+
+  html = html.replace(/^&gt; (.+)$/gm, '<blockquote style="border-left:3px solid var(--accent);padding-left:12px;color:var(--text-secondary);margin:8px 0">$1</blockquote>');
+
+  html = html.replace(/^- (.+)$/gm, '<li style="margin-left:16px;list-style:disc">$1</li>');
+  html = html.replace(/^\d+\. (.+)$/gm, '<li style="margin-left:16px;list-style:decimal">$1</li>');
+
+  // Table
+  html = html.replace(/\|(.+)\|/g, (match) => {
+    const cells = match.split('|').filter(c => c.trim());
+    if (cells.every(c => /^[\s\-:]+$/.test(c))) return '';
+    const tds = cells.map(c => `<td style="padding:6px 12px;border:1px solid var(--border-color)">${c.trim()}</td>`).join('');
+    return `<tr>${tds}</tr>`;
+  });
+  html = html.replace(/((<tr>.*<\/tr>\s*)+)/g, '<table style="border-collapse:collapse;margin:8px 0;font-size:13px">$1</table>');
+
+  html = html.replace(/\n\n/g, '<br><br>');
+  html = html.replace(/\n/g, '<br>');
+
+  return html;
+}
+
+// ============================================================
+// DOM helpers for messages
+// ============================================================
+function createUserMessage(text) {
+  hideWelcome();
+  const row = document.createElement('div');
+  row.className = 'message-row';
+  row.innerHTML = `
+    <div class="message-avatar avatar-user">U</div>
+    <div class="message-content">
+      <div class="message-name">You</div>
+      <div class="message-bubble bubble-user">${escapeHtml(text)}</div>
+    </div>`;
+  chatArea.appendChild(row);
+  scrollToBottom();
+}
+
+function createAssistantPlaceholder() {
+  const row = document.createElement('div');
+  row.className = 'message-row';
+  row.innerHTML = `
+    <div class="message-avatar avatar-assistant">AI</div>
+    <div class="message-content">
+      <div class="message-name">AI Agent</div>
+      <div class="thinking-block">
+        <div class="thinking-header" onclick="toggleThinking(this)">
+          <span class="thinking-icon">▼</span>
+          <span class="thinking-label">Thinking...</span>
+          <span class="thinking-duration"></span>
+        </div>
+        <div class="thinking-body"></div>
+      </div>
+      <div class="message-bubble bubble-assistant">
+        <div class="typing-indicator"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      </div>
+      <div class="message-actions">
+        <button class="msg-action-btn" onclick="copyMessage(this)">Copy</button>
+      </div>
+    </div>`;
+  chatArea.appendChild(row);
+  scrollToBottom();
+  return row;
+}
+
+function toggleThinking(header) {
+  const icon = header.querySelector('.thinking-icon');
+  const body = header.nextElementSibling;
+  icon.classList.toggle('collapsed');
+  body.classList.toggle('collapsed');
+}
+
+function copyMessage(btn) {
+  const bubble = btn.closest('.message-content').querySelector('.message-bubble');
+  const text = bubble.dataset.rawContent || bubble.textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+// ============================================================
+// API call — SSE streaming
+// ============================================================
+async function streamChat(messages, row) {
+  const thinkingBody = row.querySelector('.thinking-body');
+  const thinkingLabel = row.querySelector('.thinking-label');
+  const thinkingDuration = row.querySelector('.thinking-duration');
+  const thinkingIcon = row.querySelector('.thinking-icon');
+  const bubble = row.querySelector('.message-bubble');
+
+  let thinkingText = '';
+  let responseText = '';
+  let phase = 'idle'; // idle -> thinking -> text
+  const startTime = Date.now();
+
+  abortController = new AbortController();
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages }),
+      signal: abortController.signal,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      bubble.innerHTML = `<span style="color:var(--danger)">API Error: ${escapeHtml(errText)}</span>`;
+      finishGeneration();
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let sseBuffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      sseBuffer += decoder.decode(value, { stream: true });
+
+      // Parse SSE lines
+      const lines = sseBuffer.split('\n');
+      sseBuffer = lines.pop() || ''; // keep incomplete last line
+
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const jsonStr = line.slice(6).trim();
+          if (jsonStr === '[DONE]') continue;
+
+          let event;
+          try { event = JSON.parse(jsonStr); } catch { continue; }
+
+          const type = event.type;
+
+          // --- Thinking phase ---
+          if (type === 'content_block_start' && event.content_block?.type === 'thinking') {
+            phase = 'thinking';
+          }
+          if (type === 'content_block_delta' && event.delta?.type === 'thinking_delta') {
+            thinkingText += event.delta.thinking;
+            thinkingBody.textContent = thinkingText;
+            scrollToBottom();
+          }
+
+          // --- Text phase ---
+          if (type === 'content_block_start' && event.content_block?.type === 'text') {
+            if (phase === 'thinking') {
+              // Transition: finalize thinking block
+              const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+              thinkingLabel.textContent = 'Thought for ' + elapsed + 's';
+              thinkingDuration.textContent = elapsed + 's';
+              thinkingIcon.classList.add('collapsed');
+              thinkingBody.classList.add('collapsed');
+            }
+            phase = 'text';
+            bubble.innerHTML = '';
+          }
+          if (type === 'content_block_delta' && event.delta?.type === 'text_delta') {
+            responseText += event.delta.text;
+            bubble.innerHTML = renderMarkdown(responseText);
+            scrollToBottom();
+          }
+
+          // --- End ---
+          if (type === 'message_stop') {
+            // done
+          }
+        }
+      }
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      // User stopped generation
+      if (responseText) {
+        responseText += '\n\n*[Generation stopped]*';
+      }
+    } else {
+      console.error('Stream error:', err);
+      bubble.innerHTML = `<span style="color:var(--danger)">Error: ${escapeHtml(err.message)}</span>`;
+    }
+  }
+
+  // If we never got a text block (only thinking, or API didn't support thinking)
+  if (phase === 'thinking' && !responseText) {
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    thinkingLabel.textContent = 'Thought for ' + elapsed + 's';
+    thinkingDuration.textContent = elapsed + 's';
+    thinkingIcon.classList.add('collapsed');
+    thinkingBody.classList.add('collapsed');
+    bubble.innerHTML = '<span style="color:var(--text-secondary)">No response text received.</span>';
+  }
+
+  if (phase === 'idle') {
+    // No thinking block at all — API might not support extended thinking
+    // Remove the empty thinking block
+    const thinkingBlock = row.querySelector('.thinking-block');
+    if (thinkingBlock && !thinkingText) thinkingBlock.remove();
+    if (responseText) {
+      bubble.innerHTML = renderMarkdown(responseText);
+    }
+  }
+
+  // Finalize
+  bubble.dataset.rawContent = responseText;
+
+  // Save assistant message to history
+  if (responseText) {
+    conversationHistory.push({ role: 'assistant', content: responseText });
+  }
+
+  finishGeneration();
+}
+
+function finishGeneration() {
+  isGenerating = false;
+  abortController = null;
+  stopBtn.classList.remove('visible');
+  sendBtn.disabled = false;
+  scrollToBottom();
+}
+
+// ============================================================
+// Send message
+// ============================================================
+async function sendMessage() {
+  const text = chatInput.value.trim();
+  if (!text || isGenerating) return;
+
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+  isGenerating = true;
+  sendBtn.disabled = true;
+  stopBtn.classList.add('visible');
+
+  // Show user message
+  createUserMessage(text);
+
+  // Add to conversation history
+  conversationHistory.push({ role: 'user', content: text });
+
+  // Create assistant placeholder and start streaming
+  const row = createAssistantPlaceholder();
+  await streamChat(conversationHistory.slice(), row);
+}
+
+function stopGeneration() {
+  if (abortController) abortController.abort();
+  finishGeneration();
+}
+
+// Focus input on load
+chatInput.focus();
+</script>
+</body>
+</html>

@@ -7,8 +7,10 @@
     "claude-haha": "./bin/claude-haha"
   },
   "scripts": {
+    "serve": "bun ./node_modules/concurrently/dist/bin/concurrently.js -n api,ui -c blue,green \"bun --env-file=.env server.ts\" \"bun ./node_modules/vite/bin/vite.js --open\"",
     "claude-haha": "bun run ./bin/claude-haha",
-    "start": "bun run ./bin/claude-haha"
+    "start": "bun run ./bin/claude-haha",
+    "chat": "bun run server.ts"
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "^0.0.44",
@@ -55,6 +57,7 @@
     "proper-lockfile": "^4.1.2",
     "qrcode": "^1.5.4",
     "react": "^19.2.4",
+    "react-dom": "^19.2.4",
     "react-reconciler": "^0.33.0",
     "semver": "^7.7.4",
     "shell-quote": "^1.8.3",
@@ -73,5 +76,10 @@
     "xss": "^1.0.15",
     "yaml": "^2.8.3",
     "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.1",
+    "concurrently": "^9.2.1",
+    "vite": "^8.0.3"
   }
 }
