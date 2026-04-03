@@ -43,6 +43,12 @@ const server = Bun.serve({
           (m: any) => Array.isArray(m.content)
         );
 
+        // Strip base64 image data for logging (just show structure)
+        if (hasMultiModal) {
+          const totalSize = JSON.stringify(messages).length;
+          console.log(`[api] Multi-modal request, body size: ${(totalSize / 1024).toFixed(1)}KB`);
+        }
+
         const apiBody: any = {
           model: MODEL,
           max_tokens: 16000,
@@ -51,8 +57,6 @@ const server = Bun.serve({
         };
 
         // Only enable thinking for text-only messages
-        // (Anthropic API requires thinking budget + max_tokens > budget,
-        //  and some models don't support thinking with images)
         if (!hasMultiModal) {
           apiBody.thinking = {
             type: "enabled",
@@ -61,6 +65,9 @@ const server = Bun.serve({
           apiBody.max_tokens = 32000;
         }
 
+        const bodyStr = JSON.stringify(apiBody);
+        console.log(`[api] Sending request, size: ${(bodyStr.length / 1024).toFixed(1)}KB, multi-modal: ${hasMultiModal}`);
+
         const apiRes = await fetch(`${BASE_URL}/v1/messages`, {
           method: "POST",
           headers: {
@@ -68,14 +75,21 @@ const server = Bun.serve({
             "x-api-key": API_KEY,
             "anthropic-version": "2023-06-01",
           },
-          body: JSON.stringify(apiBody),
+          body: bodyStr,
         });
 
         if (!apiRes.ok) {
           const errText = await apiRes.text();
-          console.error("[api error]", apiRes.status, errText);
+          console.error(`[api error] status=${apiRes.status}, body=${errText.slice(0, 500)}`);
+
+          // If 502/504 with multi-modal, provide helpful hint
+          let hint = "";
+          if ((apiRes.status === 502 || apiRes.status === 504) && hasMultiModal) {
+            hint = "The API rejected the image. The image may be too large or the format may not be supported. Try with a smaller image.";
+          }
+
           return new Response(
-            JSON.stringify({ error: errText }),
+            JSON.stringify({ error: errText, hint }),
             {
               status: apiRes.status,
               headers: {

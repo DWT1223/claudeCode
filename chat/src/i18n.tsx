@@ -73,7 +73,18 @@ const en: Record<string, string> = {
   'error.api': 'API Error: {error}',
   'error.stream': 'Error: {error}',
   'error.stopped': '[Generation stopped]',
+  'error.imageFailed': 'Image processing failed',
+  'error.imageTooLarge': 'Image too large (max 4MB after compression)',
   'lang.toggle': '中文',
+  // History
+  'history.title': 'Chat History',
+  'history.empty': 'No conversations yet',
+  'history.new': 'New Chat',
+  'history.delete': 'Delete',
+  'history.today': 'Today',
+  'history.yesterday': 'Yesterday',
+  'history.older': 'Older',
+  'history.untitled': 'New Conversation',
 };
 
 const zh: Record<string, string> = {
@@ -147,7 +158,17 @@ const zh: Record<string, string> = {
   'error.api': 'API 错误：{error}',
   'error.stream': '错误：{error}',
   'error.stopped': '[生成已停止]',
+  'error.imageFailed': '图片处理失败',
+  'error.imageTooLarge': '图片过大（压缩后最大4MB）',
   'lang.toggle': 'EN',
+  'history.title': '聊天历史',
+  'history.empty': '暂无对话',
+  'history.new': '新对话',
+  'history.delete': '删除',
+  'history.today': '今天',
+  'history.yesterday': '昨天',
+  'history.older': '更早',
+  'history.untitled': '新对话',
 };
 
 const allTranslations: Record<Lang, Record<string, string>> = { en, zh };
